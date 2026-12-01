@@ -23,6 +23,11 @@ from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X8
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'host'))
 from noise_gpu_bootstrap_build import build,digest,SDK,PRIMARY
+if SDK is None or PRIMARY is None:
+    raise unittest.SkipTest('Offline bootstrap fixture requires NXDK_DIR and XBOX_PROBE_ENVYTOOLS')
+
+if SDK is None or PRIMARY is None:
+    raise unittest.SkipTest('Offline SDK fixture requires NXDK_DIR and XBOX_PROBE_ENVYTOOLS')
 
 OUTPUT=None
 IMAGE=None

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from build_tools import tool
 
 PHASES={'preflight':0,'start':1,'observe':2}
 TOKEN=0x5a34c1
@@ -22,11 +23,6 @@ def compile_marker(phase,physical,original_sg,initial_marker=None):
     elif type(initial_marker) is not int or not 0<=initial_marker<=0xffffff or initial_marker==TOKEN:
         raise ValueError('expected exact preflight marker other than token')
     root=Path(__file__).resolve().parents[1]
-    binary=Path('C:/msys64/mingw64/bin')
-    def tool(name):
-        path=binary/(name+'.exe')
-        if not path.is_file():raise ValueError('offline compiler unavailable')
-        return str(path)
     defines=['-DGP_MARKER_PHASE='+str(PHASES[phase]),
              '-DGP_MARKER_PHYSICAL='+hex(physical)+'u',
              '-DGP_MARKER_ORIGINAL_SG='+hex(original_sg)+'u']

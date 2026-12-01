@@ -9,10 +9,11 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+from build_tools import directory, tool
 
 SDK_SHA='07323e1b5e7c3f3206868ed0b6b91ed3afe445bfc571d628fbd3bceedbba3e2a'
 
-def build_objects(output,sdk=Path('F:/Projects/xboxlle/refs/nxdk')):
+def build_objects(output,sdk,clang=None):
     root=Path(__file__).resolve().parents[1]
     original=sdk/'lib/pbkit/pbkit.c'
     if hashlib.sha256(original.read_bytes()).hexdigest()!=SDK_SHA:
@@ -27,11 +28,11 @@ def build_objects(output,sdk=Path('F:/Projects/xboxlle/refs/nxdk')):
     patched='static int pb_noise_initialized;\n'+patched+'\n'+(root/'src/noise_pair_pbkit.inc').read_text()
     output.mkdir(parents=True,exist_ok=True)
     snapshots=output/'source';snapshots.mkdir(exist_ok=True)
-    for name in ['src/noise_pair_capture.c','src/noise_pair_pbkit.inc','host/noise_pair_build.py']:
+    for name in ['src/noise_pair_capture.c','src/noise_pair_pbkit.inc','host/noise_pair_build.py','host/build_tools.py']:
         destination=snapshots/name;destination.parent.mkdir(parents=True,exist_ok=True)
         destination.write_bytes((root/name).read_bytes())
     private=output/'pbkit-noise-private.c';private.write_text(patched)
-    clang=Path('C:/Users/Matthew/.local/share/retcomm/toolchains/cmake-clang-v1/latest/bin/clang.exe')
+    clang=Path(clang or tool('clang','CLANG'))
     includes=['lib','lib/xboxrt/libc_extensions','lib/pdclib/include',
               'lib/pdclib/platform/xbox/include','lib/winapi','lib/xboxrt/vcruntime','lib/pbkit']
     flags=['-target','i386-pc-win32','-march=pentium3','-ffreestanding','-nostdlib',
@@ -60,6 +61,7 @@ def build_objects(output,sdk=Path('F:/Projects/xboxlle/refs/nxdk')):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--sdk',type=Path,default=Path('F:/Projects/xboxlle/refs/nxdk'))
-    args=parser.parse_args();r=build_objects(args.output,args.sdk)
+    parser.add_argument('--sdk',type=Path,default=directory('NXDK_DIR'),required=directory('NXDK_DIR') is None)
+    parser.add_argument('--clang',type=Path,help='Compiler executable; defaults to CLANG or PATH')
+    args=parser.parse_args();r=build_objects(args.output,args.sdk,args.clang)
     print(json.dumps(dict(output=str(args.output),artifacts=len(r['artifacts']),network_operations=0)))

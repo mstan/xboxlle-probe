@@ -401,3 +401,5 @@ Instance selection additionally binds the primary
 and [PRAMIN write protection](https://github.com/envytools/envytools/blob/f102b82381f3f11cee113d16374c87091db039d9/rnndb/memory/nv10_pfb.xml).
 The original query body, reserved-page addresses and byte snapshots stay private;
 the public source contains no captured kernel bytes.
+
+Offline build inputs: provide --sdk (or NXDK_DIR), --primary (or XBOX_PROBE_ENVYTOOLS), and optionally --toolchain-bin (or LLVM_BIN). CLANG, LD_LLD and CXX may select exact compiler/linker executables; otherwise tools are found on PATH. The pair-object builder accepts --sdk and --clang. No SDK checkout, compiler installation or user directory is assumed. The optional linked-bootstrap fixture skips discovery when SDK/reference inputs are absent; the PE model requires XBOX_PROBE_PE_CC or an i686 MinGW compiler. These builders never deploy or contact hardware.

@@ -16,12 +16,13 @@ import subprocess
 import pefile
 
 from noise_pair_build import SDK_SHA
+from build_tools import directory, tool
 
 ROOT=Path(__file__).resolve().parents[1]
-SDK=Path('F:/Projects/xboxlle/refs/nxdk')
-PRIMARY=Path('F:/Projects/xboxlle/refs/envytools-review-20261008')
+SDK=directory('NXDK_DIR')
+PRIMARY=directory('XBOX_PROBE_ENVYTOOLS')
 PRIMARY_PIN='f102b82381f3f11cee113d16374c87091db039d9'
-BIN=Path('C:/Users/Matthew/.local/share/retcomm/toolchains/cmake-clang-v1/latest/bin')
+BIN=directory('LLVM_BIN')
 TYPES={'i1':'b1','i8':'i8','i16':'i16','i32':'i32','i64':'i64','float':'f32','double':'f64','ptr':'ptr'}
 
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -165,16 +166,18 @@ def flags(sdk=SDK):
     for include in includes:result+=['-I',str(sdk/include)]
     return result
 
-def build(output,sdk=SDK,xbe=True):
+def build(output,sdk=SDK,xbe=True,*,primary=PRIMARY,toolchain=BIN,cxx=None):
+    if sdk is None or primary is None:
+        raise ValueError('Supply --sdk/--primary or NXDK_DIR/XBOX_PROBE_ENVYTOOLS')
     output.mkdir(parents=True,exist_ok=True)
     sources=['src/noise_gpu_bootstrap.c','src/noise_gpu_bootstrap.h',
-             'host/noise_gpu_bootstrap_build.py','src/noise_pair_capture.c',
+             'host/noise_gpu_bootstrap_build.py','host/noise_pair_build.py','host/build_tools.py','src/noise_pair_capture.c',
              'src/noise_pair_pbkit.inc','src/main.c','src/av_handshake.h',
              'tests/test_noise_gpu_bootstrap.py','docs/NOISE-GPU-BOOTSTRAP.md']
     for name in sources:
         path=output/'source'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes((ROOT/name).read_bytes())
     private=output/'pbkit-bounded-private.c';private.write_text(bounded_sdk(sdk))
-    clang=BIN/'clang.exe';linker=BIN/'ld.lld.exe';options=flags(sdk)
+    clang=Path(tool('clang','CLANG',toolchain));linker=Path(tool('ld.lld','LD_LLD',toolchain));options=flags(sdk)
     ir=output/'pbkit-original.ll'
     run([clang,*options,'-O1','-fno-vectorize','-fno-slp-vectorize','-fno-unroll-loops',
          '-S','-emit-llvm',private,'-o',ir],output/'core-ir.log')
@@ -200,7 +203,8 @@ def build(output,sdk=SDK,xbe=True):
     if xbe:
         cxbe=output/'cxbe-noise.exe'
         cpp=[sdk/'tools/cxbe'/name for name in ['Main.cpp','Common.cpp','Error.cpp','Exe.cpp','Logo.cpp','Xbe.cpp']]
-        run([Path('C:/msys64/mingw64/bin/g++.exe'),'-std=c++17','-O2','-static',*cpp,'-o',cxbe],output/'cxbe-build.log')
+        cxx=Path(cxx or tool('g++','CXX'))
+        run([cxx,'-std=c++17','-O2','-static',*cpp,'-o',cxbe],output/'cxbe-build.log')
         run([cxbe,exe,'-OUT:'+str(output/'noise-diagnostic.xbe'),
              '-TITLE:xlle guarded noise diagnostic'],output/'cxbe.log')
     pe=pefile.PE(str(exe))
@@ -253,12 +257,12 @@ def build(output,sdk=SDK,xbe=True):
                    'rnndb/display/nv3_pramdac.xml']
     primary_names += ['docs/hw/pm/nv1-clock.rst']
     primary_names += ['rnndb/memory/nv10_pfb.xml','docs/hw/fifo/puller.rst','docs/hw/fifo/intro.rst']
-    primary_inputs=[dict(path=str(PRIMARY/name),sha256=digest(PRIMARY/name),
+    primary_inputs=[dict(path=str(primary/name),sha256=digest(primary/name),
                        url=f'https://github.com/envytools/envytools/blob/{PRIMARY_PIN}/{name}')
                     for name in primary_names]
-    paths += [PRIMARY/name for name in primary_names]
+    paths += [primary/name for name in primary_names]
     if xbe:
-        paths += cpp+list((sdk/'tools/cxbe').glob('*.h'))+[Path('C:/msys64/mingw64/bin/g++.exe')]
+        paths += cpp+list((sdk/'tools/cxbe').glob('*.h'))+[cxx]
     report=dict(scope='Linked guarded bootstrap/capture image; unsupported effects and live capture remain unqualified',
                 network_operations=0,default_agent_unchanged=True,stock_sdk_unchanged=True,
                 no_automatic_diagnostic_bootstrap=True,instrumented=counts,entrypoints=entrypoints,
@@ -273,7 +277,10 @@ def build(output,sdk=SDK,xbe=True):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--sdk',type=Path,default=SDK)
+    parser.add_argument('--sdk',type=Path,default=SDK,required=SDK is None)
+    parser.add_argument('--primary',type=Path,default=PRIMARY,required=PRIMARY is None)
+    parser.add_argument('--toolchain-bin',type=Path,default=BIN,help='LLVM tools; otherwise CLANG/LD_LLD or PATH')
+    parser.add_argument('--cxx',type=Path,help='Host C++ compiler; otherwise CXX or PATH')
     parser.add_argument('--no-xbe',action='store_true')
-    args=parser.parse_args();report=build(args.output,args.sdk,not args.no_xbe)
+    args=parser.parse_args();report=build(args.output,args.sdk,not args.no_xbe,primary=args.primary,toolchain=args.toolchain_bin,cxx=args.cxx)
     print(json.dumps(dict(output=str(args.output),instrumented=report['instrumented'],network_operations=0)))

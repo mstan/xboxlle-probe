@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from xbox_probe import ProbeError
+from build_tools import tool as build_tool
 
 SOURCES = {'fe_fence': ('fe_fence_payload.c', 'fe_fence_probe'),
            'av_reverse': ('av_reverse_payload.c', 'av_reverse_probe'),
@@ -21,11 +22,11 @@ def compile_fixed(name, held_window=False, wait_window=False):
             or (name != 'fe_fence' and held_window) or (name != 'fp_activation' and wait_window)):
         raise ProbeError('payload is outside the closed reviewed variant list')
     root = Path(__file__).resolve().parents[1]
-    binary = Path('C:/msys64/mingw64/bin') if os.name == 'nt' else None
     def tool(name):
-        value = str(binary / (name + '.exe')) if binary else shutil.which(name)
-        if not value or not Path(value).is_file(): raise ProbeError('required offline build tool unavailable: ' + name)
-        return value
+        try:
+            return build_tool(name)
+        except ValueError as error:
+            raise ProbeError(str(error)) from error
     source, symbol = SOURCES[name]
     with tempfile.TemporaryDirectory(prefix='fixed-x86-payload-') as directory:
         obj = Path(directory) / 'payload.o'; raw = Path(directory) / 'payload.bin'

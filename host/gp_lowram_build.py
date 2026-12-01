@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from build_tools import tool
 
 PHASES={'prepare':0,'inspect':1,'calibrate':2}
 BYTES=36864
@@ -35,11 +36,6 @@ def compile_lowram(phase,physical=None,original_sg=None):
             if original_sg==physical:raise ValueError('calibration requires a distinct actual old SG')
             defines.append('-DGP_LOWRAM_ORIGINAL_SG='+hex(original_sg)+'u')
     root=Path(__file__).resolve().parents[1]
-    binary=Path('C:/msys64/mingw64/bin')
-    def tool(name):
-        path=binary/(name+'.exe')
-        if not path.is_file():raise ValueError('offline compiler unavailable')
-        return str(path)
     with tempfile.TemporaryDirectory(prefix='gp-lowram-') as directory:
         obj=Path(directory)/'payload.o';raw=Path(directory)/'payload.bin'
         subprocess.run([tool('gcc'),'-m32','-Os','-std=c11','-Wall','-Wextra','-Werror',*defines,

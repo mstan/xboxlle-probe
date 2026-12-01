@@ -12,6 +12,8 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import os
+import shutil
 
 import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
@@ -218,6 +220,8 @@ class CompiledCapture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if EXE is None:
+            if not shutil.which(os.environ.get('XBOX_PROBE_PE_CC', 'gcc' if os.name == 'nt' else 'i686-w64-mingw32-gcc')):
+                raise unittest.SkipTest('Offline PE model requires XBOX_PROBE_PE_CC or an i686 MinGW compiler')
             cls.temporary=tempfile.TemporaryDirectory(prefix='xlle-noise-pair-')
             compile_model(Path(cls.temporary.name))
 
@@ -310,7 +314,10 @@ def compile_model(output):
         destination=snapshots/name;destination.parent.mkdir(parents=True,exist_ok=True)
         destination.write_bytes((ROOT/name).read_bytes())
     EXE=output/'capture-model.exe'
-    gcc=Path('C:/msys64/mingw64/bin/gcc.exe')
+    compiler=shutil.which(os.environ.get('XBOX_PROBE_PE_CC', 'gcc' if os.name == 'nt' else 'i686-w64-mingw32-gcc'))
+    if not compiler:
+        raise ValueError('Supply XBOX_PROBE_PE_CC for the offline PE model compiler')
+    gcc=Path(compiler)
     command=[str(gcc),'-m32','-O2','-ffreestanding','-fno-builtin','-fno-stack-protector',
              '-fno-asynchronous-unwind-tables','-DNOISE_PAIR_MODEL','-nostdlib',
              '-Wl,--entry,_noise_pair_capture','-Wl,--image-base,0x400000',
