@@ -69,7 +69,7 @@ def compile_owned(phase, physical=None, original_sg=None):
         if 'RELOCATION RECORDS FOR' in reloc: raise ValueError('unresolved payload relocation')
         symbols=subprocess.check_output([tool('objdump'),'-t',str(obj)],text=True,timeout=10)
         entries=[line.split() for line in symbols.splitlines()
-                 if line.split() and line.split()[-1].lstrip('_')=='gp_owned_probe']
+                 if line.split() and line.split()[-1] in ('gp_owned_probe','_gp_owned_probe')]
         if len(entries)!=1 or entries[0][0]!='00000000' or '.text' not in entries[0][1:-1]:
             raise ValueError('entry is not offset zero')
         subprocess.run([tool('objcopy'),'-O','binary','-j','.text',str(obj),str(raw)],
