@@ -1,13 +1,12 @@
 """Offline compiler for a closed list of reviewed freestanding x86 probes."""
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
 
 from xbox_probe import ProbeError
-from build_tools import tool as build_tool
+from build_tools import tool as build_tool, entry_at_text_zero
 
 SOURCES = {'fe_fence': ('fe_fence_payload.c', 'fe_fence_probe'),
            'av_reverse': ('av_reverse_payload.c', 'av_reverse_probe'),
@@ -40,7 +39,7 @@ def compile_fixed(name, held_window=False, wait_window=False):
         relocation = subprocess.check_output([tool('objdump'), '-r', str(obj)], text=True, timeout=10)
         if 'RELOCATION RECORDS FOR' in relocation: raise ProbeError('payload contains unresolved relocations')
         symbols = subprocess.check_output([tool('objdump'), '-t', str(obj)], text=True, timeout=10)
-        if not re.search(r'0{8}\s+_?'+re.escape(symbol)+r'\s*$', symbols, re.M):
+        if not entry_at_text_zero(symbols, symbol):
             raise ProbeError('payload entry is not text offset zero')
         subprocess.run([tool('objcopy'), '-O', 'binary', '-j', '.text', str(obj), str(raw)],
                        check=True, capture_output=True, timeout=10)
