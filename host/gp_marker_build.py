@@ -3,10 +3,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import tempfile
-from build_tools import tool
+from build_tools import tool, entry_at_text_zero
 
 PHASES={'preflight':0,'start':1,'observe':2}
 TOKEN=0x5a34c1
@@ -36,7 +35,7 @@ def compile_marker(phase,physical,original_sg,initial_marker=None):
         reloc=subprocess.check_output([tool('objdump'),'-r',str(obj)],text=True,timeout=10)
         if 'RELOCATION RECORDS FOR' in reloc:raise ValueError('unresolved relocation')
         symbols=subprocess.check_output([tool('objdump'),'-t',str(obj)],text=True,timeout=10)
-        if not re.search(r'0{8}\s+_?gp_marker_probe\s*$',symbols,re.M):raise ValueError('nonzero entry')
+        if not entry_at_text_zero(symbols, 'gp_marker_probe'):raise ValueError('nonzero entry')
         subprocess.run([tool('objcopy'),'-O','binary','-j','.text',str(obj),str(raw)],check=True,capture_output=True,timeout=10)
         data=raw.read_bytes()
         if not 1<=len(data)<=4096:raise ValueError('outside bounded EXEC size')

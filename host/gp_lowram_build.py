@@ -6,10 +6,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import tempfile
-from build_tools import tool
+from build_tools import tool, entry_at_text_zero
 
 PHASES={'prepare':0,'inspect':1,'calibrate':2}
 BYTES=36864
@@ -45,7 +44,7 @@ def compile_lowram(phase,physical=None,original_sg=None):
         reloc=subprocess.check_output([tool('objdump'),'-r',str(obj)],text=True,timeout=10)
         if 'RELOCATION RECORDS FOR' in reloc:raise ValueError('unresolved relocation')
         symbols=subprocess.check_output([tool('objdump'),'-t',str(obj)],text=True,timeout=10)
-        if not re.search(r'0{8}\s+_?gp_lowram_probe\s*$',symbols,re.M):raise ValueError('nonzero entry')
+        if not entry_at_text_zero(symbols, 'gp_lowram_probe'):raise ValueError('nonzero entry')
         subprocess.run([tool('objcopy'),'-O','binary','-j','.text',str(obj),str(raw)],
             check=True,capture_output=True,timeout=10)
         data=raw.read_bytes()

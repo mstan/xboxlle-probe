@@ -10,7 +10,7 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
-from build_tools import tool
+from build_tools import tool, entry_at_text_zero
 
 PHASES = {'prepare': 0, 'inspect': 1, 'calibrate': 2}
 BYTES = 36864
@@ -68,9 +68,7 @@ def compile_owned(phase, physical=None, original_sg=None):
         reloc=subprocess.check_output([tool('objdump'),'-r',str(obj)],text=True,timeout=10)
         if 'RELOCATION RECORDS FOR' in reloc: raise ValueError('unresolved payload relocation')
         symbols=subprocess.check_output([tool('objdump'),'-t',str(obj)],text=True,timeout=10)
-        entries=[line.split() for line in symbols.splitlines()
-                 if line.split() and line.split()[-1] in ('gp_owned_probe','_gp_owned_probe')]
-        if len(entries)!=1 or entries[0][0]!='00000000' or '.text' not in entries[0][1:-1]:
+        if not entry_at_text_zero(symbols, 'gp_owned_probe'):
             raise ValueError('entry is not offset zero')
         subprocess.run([tool('objcopy'),'-O','binary','-j','.text',str(obj),str(raw)],
                        check=True,capture_output=True,timeout=10)
